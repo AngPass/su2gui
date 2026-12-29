@@ -1203,10 +1203,10 @@ def figure_size():
 ###############################################################################
 def mpl_plot_history():
     plt.close('all')
-    fig, ax = plt.subplots(1, 1, **figure_size(), facecolor='blue')
-    ax.set_facecolor('#eafff5')
-    fig.set_facecolor('blue')
-    fig.patch.set_facecolor('blue')
+    fig, ax = plt.subplots(1, 1, **figure_size(), facecolor='white')
+    ax.set_facecolor('white')
+    fig.set_facecolor('white')
+    fig.patch.set_facecolor('white')
     fig.subplots_adjust(top=0.98, bottom=0.15, left=0.05, right=0.99, hspace=0.0, wspace=0.0)
 
     has_lines = False

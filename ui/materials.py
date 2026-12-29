@@ -79,8 +79,11 @@ LMaterialsConductivityIncomp= [
   {"text": "Polynomial k(T)", "value": 2, "json": "POLYNOMIAL_CONDUCTIVITY"},
 ]
 
+# compressible solvers accept the same conductivity models (SU2 default: CONSTANT_PRANDTL)
 LMaterialsConductivityComp= [
-  {"text": "Constant value", "value": 0, "json": "CONSTANT_CONDUCTIVITY"},
+  {"text": "Constant Prandtl", "value": 0, "json": "CONSTANT_PRANDTL"},
+  {"text": "Constant value", "value": 1, "json": "CONSTANT_CONDUCTIVITY"},
+  {"text": "Polynomial k(T)", "value": 2, "json": "POLYNOMIAL_CONDUCTIVITY"},
 ]
 
 
@@ -783,11 +786,18 @@ def update_material(materials_conductivity_idx, **kwargs):
     #  state.active_sub_ui = "submaterials_conductivity"
 
     # update config option value
-    state.jsonData['CONDUCTIVITY_MODEL']= GetJsonName(materials_conductivity_idx,state.LMaterialsConductivity)
+    name = GetJsonName(materials_conductivity_idx,state.LMaterialsConductivity)
+    # an index that is not in the current list (e.g. while the solver changes from
+    # incompressible to compressible) must not write CONDUCTIVITY_MODEL= None
+    if name is None:
+        return
+    state.jsonData['CONDUCTIVITY_MODEL']= name
 
     if ('FLUID_MODEL' in state.jsonData and state.jsonData['FLUID_MODEL'] in ('STANDARD_AIR', 'IDEAL_GAS')):
         state.jsonData['CONDUCTIVITY_MODEL'] = 'CONSTANT_PRANDTL'
-        state.materials_conductivity_idx = 1
+        prandtl_idx = GetJsonIndex('CONSTANT_PRANDTL', state.LMaterialsConductivity)
+        if prandtl_idx is not None and prandtl_idx != materials_conductivity_idx:
+            state.materials_conductivity_idx = prandtl_idx
     state.dirty('jsonData')
 
 ###############################################################
@@ -1084,4 +1094,4 @@ def update_material(materials_gamma_idx, **kwargs):
 def update_material(materials_gas_constant_idx, **kwargs):
     log("info", f"gamma value:  = {materials_gas_constant_idx}")
     # update config option value
-    state.jsonData['GAS_CONSTANT']= materials_gas_constant_idx
+    state.jsonData['GAS_CONSTANT']= materials_gas_constant_idx

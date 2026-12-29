@@ -27,7 +27,7 @@ from core import su2_files
 from ui.uicard import server
 from ui.mesh import root, mesh_actor, mesh_mapper
 from ui.vtk_helper import renderer
-from core.solver import proc_SU2, set_json_solver
+from core.solver import proc_SU2, set_json_solver, readHistory, history_path
 from core.su2_py_wrapper import save_json_cfg_py_file, generate_python_wrapper
 
 
@@ -545,6 +545,13 @@ def load_case(case_name):
             log("info", f"Default Python wrapper '{py_name}' created for case '{state.case_name}'.")
     except Exception as e:
         log("warn", f"Could not ensure default Python wrapper for case '{state.case_name}': {e}")
+
+    # residuals of the last run of the case, if any
+    try:
+        readHistory(history_path())
+        state.dirty('x', 'ylist')
+    except Exception as e:
+        log("warn", f"Could not read the history of case '{state.case_name}': {e}")
 
     log("info", f"Case '{case_name}' loaded successfully.")
 
