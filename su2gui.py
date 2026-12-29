@@ -687,9 +687,13 @@ def color_by_array(actor, array):
 
     global scalar_bar
     global scalar_bar_widget
+    # switch off the previous color bar, otherwise every new one is drawn on top of it
+    if scalar_bar_widget is not None:
+        scalar_bar_widget.Off()
     scalar_bar = MakeScalarBarActor()
     scalar_bar_widget =MakeScalarBarWidget(scalar_bar)
-    log("info", f"scalarbarwidget= = {scalar_bar_widget}")
+    # no color bar for a solid color (no array selected): it would only show "1.00"
+    scalar_bar_widget.SetEnabled(bool(state.color_bar_visibility) and _max > _min)
 
 @state.change("mesh_color_array_idx")
 def update_mesh_color_by_name(mesh_color_array_idx, **kwargs):
@@ -1159,8 +1163,12 @@ def load_file_su2(su2_file_upload, **kwargs):
 
     global scalar_bar
     global scalar_bar_widget
+    if scalar_bar_widget is not None:
+        scalar_bar_widget.Off()
     scalar_bar = MakeScalarBarActor()
     scalar_bar_widget =MakeScalarBarWidget(scalar_bar)
+    # the mesh is shown in a solid color until an array is selected
+    scalar_bar_widget.Off()
 
     #coordinate axes to show orientation
     global coord_axes
@@ -2377,57 +2385,66 @@ def main():
     if case:
         case_args(case)
 
-    if mesh_path and os.path.exists(mesh_path):
-        log("info", f"Using SU2 mesh file {mesh_path}")
-        with open(mesh_path, 'r') as f:
-            content = f.read()
-            state.su2_file_upload = {
-                "name": os.path.basename(mesh_path),
-                "size": os.stat(mesh_path).st_size,
-                "content": content,
-                "type": "text/plain",
-            }
-        state.dirty('su2_file_upload')
-    elif mesh_path:
-        log("error", f"The SU2 mesh file {mesh_path} does not exist, and was not loaded.")
+    # Load the files given on the command line only once the server is ready:
+    # trame fires every state callback with the initial widget values when it starts,
+    # which would overwrite the settings read from --config with the GUI defaults.
+    def _load_cli_files(**kwargs):
+      with state:
+        if mesh_path and os.path.exists(mesh_path):
+            log("info", f"Using SU2 mesh file {mesh_path}")
+            with open(mesh_path, 'r') as f:
+                content = f.read()
+                state.su2_file_upload = {
+                    "name": os.path.basename(mesh_path),
+                    "size": os.stat(mesh_path).st_size,
+                    "content": content,
+                    "type": "text/plain",
+                }
+            state.dirty('su2_file_upload')
+            # the boundaries of the mesh must exist before the cfg is read
+            state.flush()
+        elif mesh_path:
+            log("error", f"The SU2 mesh file {mesh_path} does not exist, and was not loaded.")
 
-    if config_path and os.path.exists(config_path):
-        log("info", f"Using configuration file {config_path}")
-        with open(config_path, 'r') as f:
-            content = f.read()
-            state.cfg_file_upload = {
-                "name": os.path.basename(config_path),
-                "size": os.stat(config_path).st_size,
-                "content": content,
-                "type": "text/plain",
-            }
-        state.dirty('cfg_file_upload')
-    elif config_path:
-        log("error", f"The configuration file {config_path} does not exist, and was not loaded.")
+        if config_path and os.path.exists(config_path):
+            log("info", f"Using configuration file {config_path}")
+            with open(config_path, 'r') as f:
+                content = f.read()
+                state.cfg_file_upload = {
+                    "name": os.path.basename(config_path),
+                    "size": os.stat(config_path).st_size,
+                    "content": content,
+                    "type": "text/plain",
+                }
+            state.dirty('cfg_file_upload')
+        elif config_path:
+            log("error", f"The configuration file {config_path} does not exist, and was not loaded.")
 
-    if restart_path and os.path.exists(restart_path):
-        if not mesh_path:
-            log("error", "Cannot load restart file without SU2 mesh file.")
-        else:
-            log("info", f"Using restart file {restart_path}")
-            content = None
-            if restart_path.endswith(".dat"):
-                with open(restart_path, 'rb') as f:
-                    content = b64encode(f.read()).decode('utf-8')
-
+        if restart_path and os.path.exists(restart_path):
+            if not mesh_path:
+                log("error", "Cannot load restart file without SU2 mesh file.")
             else:
-                with open(restart_path, 'r') as f:
-                    content = f.read()
+                log("info", f"Using restart file {restart_path}")
+                content = None
+                if restart_path.endswith(".dat"):
+                    with open(restart_path, 'rb') as f:
+                        content = b64encode(f.read()).decode('utf-8')
 
-            state.restartFile = {
-                "name": os.path.basename(restart_path),
-                "size": os.stat(restart_path).st_size,
-                "content": content,
-                "type": "text/plain" if not restart_path.endswith(".dat") else "application/octet-stream",
-            }
-            state.dirty('restartFile')
-    elif restart_path:
-        log("error", f"The restart file {restart_path} does not exist, and was not loaded.")
+                else:
+                    with open(restart_path, 'r') as f:
+                        content = f.read()
+
+                state.restartFile = {
+                    "name": os.path.basename(restart_path),
+                    "size": os.stat(restart_path).st_size,
+                    "content": content,
+                    "type": "text/plain" if not restart_path.endswith(".dat") else "application/octet-stream",
+                }
+                state.dirty('restartFile')
+        elif restart_path:
+            log("error", f"The restart file {restart_path} does not exist, and was not loaded.")
+
+    ctrl.on_server_ready.add(_load_cli_files)
 
     # If --su2 argument is provided, update the stored path
     if args.su2:

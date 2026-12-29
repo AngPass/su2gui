@@ -103,6 +103,10 @@ def build_marker_options(bc_list, wall_function, warn=True):
   for bcdict in (bc_list or []):
     subtype = bcdict.get('bc_subtype')
     name = bcdict.get('bcName')
+    # "internal" is the volume mesh, listed with the boundaries only to be selectable
+    # in the view: it is never a marker (the GUI could turn it into an isothermal wall)
+    if name == "internal":
+      continue
     # ##### WALL BOUNDARY CONDITIONS #####
     if subtype=="Temperature":
         marker_isothermal.append( [name, bcdict['bc_temperature']] )
@@ -204,6 +208,12 @@ def case_configuration(json_data, bc_list, wall_function, warn=True):
   # options renamed/removed in SU2 (SU2 stops on deprecated names)
   cfg, messages = su2_options.migrate(cfg)
   report_option_issues([(None, m) for m in messages], level="warn")
+  # The GUI always holds a value for NUM_METHOD_GRAD_RECON, but SU2 stops when it is
+  # set with a centered scheme (JST, LAX-FRIEDRICH), and it changes nothing when it
+  # equals NUM_METHOD_GRAD: write it only when it matters.
+  centered = str(cfg.get("CONV_NUM_METHOD_FLOW", "")).upper() in ("JST", "JST_KE", "JST_MAT", "LAX-FRIEDRICH")
+  if centered or cfg.get("NUM_METHOD_GRAD_RECON") == cfg.get("NUM_METHOD_GRAD", "GREEN_GAUSS"):
+    cfg.pop("NUM_METHOD_GRAD_RECON", None)
   # all empty markers will be removed for writing
   return {key: val for key, val in cfg.items() if val != []}
 
